@@ -681,11 +681,11 @@ function viewTest(m) {
       h('button', { class: 'btn primary', onclick: () => go('search') }, '단어 찾으러 가기'))));
     return;
   }
-  const modes = [['choice', '🎯', '뜻 고르기', '영어를 듣고 4개 중에서 뜻을 골라요'], ['listen', '👂', '듣고 고르기', '단어는 숨기고 소리만 들려줘요. 듣고 뜻을 골라요'], ['spell', '✍️', '스펠링 쓰기', '뜻을 보거나 소리를 듣고 영어 철자를 써요 (학교 단어 시험처럼)'], ['flip', '🃏', '말하고 넘기기', '뜻을 소리 내어 말하고, 눌러서 확인하고, 밀어서 넘겨요'], ['flash', '⚡', '반짝 플래시', '카드가 자동으로 휙휙 넘어가요. 보고 듣기만!'], ['sentence', '🎤', '말로 문장 만들기', '단어를 넣어 문장을 말하면 AI 선생님이 봐 주고 더 좋은 표현을 알려줘요']];
+  const modes = [['choice', '🎯', '뜻 고르기', '영어를 듣고 4개 중에서 뜻을 골라요'], ['listen', '👂', '듣고 고르기', '단어는 숨기고 소리만 들려줘요. 듣고 뜻을 골라요'], ['spell', '✍️', '스펠링 쓰기', '뜻을 보거나 소리를 듣고 영어 철자를 써요 (학교 단어 시험처럼)'], ['flip', '🃏', '말하고 넘기기', '뜻을 소리 내어 말하고, 눌러서 확인하고, 밀어서 넘겨요'], ['flash', '⚡', '반짝 플래시', '카드가 자동으로 휙휙 넘어가요. 보고 듣기만!'], ['say', '🗣️', '따라 말하기', '영어 소리를 듣고 따라 말하면 기계가 알아들었는지 알려 줘요 (연습용 · 점수에 안 들어가요)'], ['sentence', '🎤', '말로 문장 만들기', '단어를 넣어 문장을 말하면 AI 선생님이 봐 주고 더 좋은 표현을 알려줘요']];
   const sets = mySets().filter(x => curSubj() === 'all' || x.words.some(y => y[1] === curSubj()));
   if (s.scope && s.scope !== 'all' && !sets.some(x => x.id === s.scope)) s.scope = 'all';
   const countLine = h('p', { class: 'note' });
-  const updCount = () => { const n = testPool({ setId: s.scope !== 'all' ? s.scope : null, lang: curSubj(), onlyWrong: s.onlyWrong, mode: s.mode }).length; countLine.textContent = s.mode === 'spell' ? `스펠링을 쓸 영어 단어: ${n}개` : `지금 고른 조건의 단어: ${n}개`; };
+  const updCount = () => { const n = testPool({ setId: s.scope !== 'all' ? s.scope : null, lang: curSubj(), onlyWrong: s.onlyWrong, mode: s.mode }).length; countLine.textContent = s.mode === 'spell' ? `스펠링을 쓸 영어 단어: ${n}개` : s.mode === 'say' ? `따라 말할 영어 단어: ${n}개 (연습용)` : `지금 고른 조건의 단어: ${n}개`; };
   const modeBox = h('div', { class: 'modes' });
   const spellBox = h('div', { class: 'spell-opts' + (s.mode === 'spell' ? '' : ' hidden') },
     h('h4', { class: 'label' }, '✍️ 스펠링 문제는?'),
@@ -720,6 +720,7 @@ const srsOf = (w, mode) => (mode === 'spell' ? w.sp : w.s) || newSrs();
 const canSpell = w => w.lang === 'en' && /[a-z]/i.test(w.term);
 function testPool(f = {}) {
   let pool = f.setId && SETS()[f.setId] ? setWordsOf(f.setId) : starred();
+  if (f.mode === 'say') return pool.filter(canSpell); // 따라 말하기: 영어 단어만
   if (f.mode === 'spell') {
     pool = pool.filter(canSpell);
     if (f.onlyWrong) pool = pool.filter(w => w.sp && w.sp.wrong > 0 && w.sp.level < 3);
@@ -744,13 +745,14 @@ function buildQueue(n, f) {
   return items.slice(0, n).map(x => x.id);
 }
 let T = null;
-const testMode = () => (ST().mode === 'sentence' ? 'choice' : ST().mode);
+const testMode = () => (['sentence', 'say'].includes(ST().mode) ? 'choice' : ST().mode);
 function startTest(opts = {}) {
   const s = ST();
   const n = s.size === 'all' ? 9999 : (+s.size || 15);
   const mode = opts.mode || s.mode;
   const f = { mode, setId: opts.setId !== undefined ? opts.setId : (s.scope !== 'all' ? s.scope : null), lang: opts.lang || curSubj(), onlyWrong: opts.onlyWrong ?? s.onlyWrong };
   if (mode === 'sentence' && !opts.mode) return startSentences(f);
+  if (mode === 'say') return startSay(f); // 연습 전용: 점수 기록 없음
   const ids = buildQueue(n, f);
   if (!ids.length) { toast(mode === 'spell' && !f.onlyWrong ? '스펠링을 쓸 영어 단어가 없어요' : f.onlyWrong ? '오답노트가 비어 있어요!' : '이 조건으로 테스트할 단어가 없어요'); return; }
   const before = {}; ids.forEach(id => { before[id] = srsOf(W()[id], mode).level; });

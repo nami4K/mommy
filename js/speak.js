@@ -212,3 +212,89 @@ function sentenceNote() {
     h('ul', { class: 'examples' }, list.slice(0, 3).map(item)),
     list.length > 3 ? h('details', { class: 'more', ontoggle: e => { if (e.target.open && !all.children.length) list.slice(3, 100).forEach(x => all.append(item(x))); } }, h('summary', {}, '더 보기'), all) : null);
 }
+
+
+/*
+ * 🗣️ 따라 말하기 (연습 전용)
+ *  영어 소리를 듣고 따라 말하면 브라우저 음성 인식이 알아들었는지만 알려 줘요.
+ *  발음을 정확히 채점하는 게 아니라서, 뜻·스펠링 점수, 단어 성장, 오답노트, 공부한 날 기록에 아무것도 남기지 않아요.
+ */
+let SY = null;
+const sayStem = t => t.replace(/(ing|ed|es|s)$/, '');
+function heardIt(heard, target) {
+  const h = words(heard).map(sayStem), t = words(target).map(sayStem);
+  if (!t.length) return false;
+  for (let i = 0; i + t.length <= h.length; i++) if (t.every((x, k) => h[i + k] === x)) return true; // 단어(구)가 그대로 들어 있으면
+  return false;
+}
+function startSay(f = {}) {
+  if (T) T = null;
+  const pool = testPool({ ...f, mode: 'say' });
+  if (!pool.length) { toast('따라 말할 영어 단어가 없어요'); return; }
+  const n = ST().size === 'all' ? pool.length : Math.min(+ST().size || 15, pool.length);
+  SY = { ids: shuffle(pool.map(w => w.id)).slice(0, n), i: 0, ok: 0, tries: 0, said: new Set() };
+  Speech.stop(); openFull(); renderSay();
+}
+function renderSay() {
+  const o = $('#overlay'); o.innerHTML = '';
+  if (SY.i >= SY.ids.length) return finishSay();
+  const w = W()[SY.ids[SY.i]];
+  let gotIt = false, busy = false;
+  const said = h('div', { class: 'said empty' }, '🔊로 듣고, 🎤를 눌러 따라 말해요');
+  const mic = h('button', { class: 'mic', 'aria-label': '따라 말하기' }, '🎤');
+  const nextBtn = h('button', { class: 'btn primary wide', onclick: () => { SY.i++; renderSay(); } }, SY.i + 1 < SY.ids.length ? '다음 단어 ▶' : '끝내기 ✨');
+  const play = slow => {
+    const old = ST().rate; if (slow) ST().rate = 0.6;
+    Speech.say(w.term, 'en').finally(() => { ST().rate = old; });
+  };
+  async function record() {
+    if (busy) { try { listenOnce.cur && listenOnce.cur.stop(); } catch (e) { } return; }
+    busy = true; Speech.stop(); mic.classList.add('on'); mic.textContent = '⏹';
+    said.className = 'said'; said.textContent = '듣고 있어요…';
+    let t = '';
+    try { t = await listenOnce('en', x => { said.textContent = x; }); }
+    catch (e) { said.textContent = e === 'not-allowed' ? '마이크를 쓸 수 없어요. 마이크 권한을 허락해 주세요.' : '말하기 인식이 멈췄어요 (' + e + ')'; }
+    busy = false; mic.classList.remove('on'); mic.textContent = '🎤';
+    if (!t) { if (said.textContent === '듣고 있어요…') said.textContent = '잘 안 들렸어요. 조금 더 크게 다시 해 볼까요?'; return; }
+    SY.tries++; SY.said.add(w.id);
+    said.innerHTML = '';
+    if (heardIt(t, w.term)) {
+      if (!gotIt) { gotIt = true; SY.ok++; }
+      said.className = 'said good';
+      said.append(h('div', { class: 'fb-title' }, `⭕ '${w.term}'(으)로 알아들었어요!`), h('small', {}, `들린 말: ${t}`));
+      sfx('ok'); burst(said, 10);
+    } else {
+      said.className = 'said retry';
+      said.append(h('div', { class: 'fb-title' }, `'${t}'(으)로 들렸어요`), h('small', {}, '🔊로 한 번 더 듣고 다시 해 볼까요? 기계가 잘못 들을 때도 있어요.'));
+    }
+  }
+  mic.addEventListener('click', record);
+  o.append(
+    h('div', { class: 't-top' }, h('button', { class: 'icon-btn', 'aria-label': '그만하기', onclick: () => { try { listenOnce.cur && listenOnce.cur.abort(); } catch (e) { } finishSay(); } }, '✕'),
+      h('div', { class: 'bar' }, h('i', { style: { width: (SY.i / SY.ids.length * 100) + '%' } })), h('span', { class: 'count' }, `${SY.i + 1}/${SY.ids.length}`)),
+    h('p', { class: 'practice-tag' }, '🗣️ 연습 시간이에요 · 점수에는 안 들어가요'),
+    h('div', { class: 'flash-card in sent-card' }, h('div', { class: 'face' },
+      h('span', { class: 'tag t-en' }, '영어'),
+      h('div', { class: 'term lang-en' + (w.term.length > 9 ? ' long' : '') }, w.term),
+      w.pron ? h('div', { class: 'pron' }, w.pron) : null,
+      h('div', { class: 'sent-mean' }, w.meaning),
+      h('div', { class: 't-tools' }, h('button', { class: 'tool', onclick: () => play(false) }, '🔊 듣기'), h('button', { class: 'tool', onclick: () => play(true) }, '🐢 천천히')))),
+    SR ? h('div', { class: 'mic-wrap' }, mic) : h('p', { class: 'warn' }, '이 브라우저에서는 말하기 인식을 쓸 수 없어요. 크롬에서 열어 주세요.'),
+    said, nextBtn);
+  setTimeout(() => play(false), 300);
+}
+function finishSay() {
+  Speech.stop();
+  const sy = SY; SY = null;
+  if (!sy) { closeOverlay(); render(); return; }
+  const done = sy.said.size; // 실제로 말해 본 단어 수
+  const o = openFull(); o.classList.add('result');
+  o.append(h('div', { class: 'result-wrap' },
+    h('div', { class: 'result-av', html: avatarSVG(P().avatar) }),
+    h('h2', {}, done ? `🗣️ ${done}개 따라 말했어요!` : '🗣️ 다음에 또 해 봐요!'),
+    h('p', { class: 'sub' }, sy.ok ? `그중 ${sy.ok}개는 기계가 알아들었어요. 소리 내어 말해 보는 것만으로도 큰 연습이에요.` : '소리 내어 말해 보는 것만으로도 큰 연습이에요.'),
+    h('p', { class: 'note center' }, '따라 말하기는 연습용이라 점수와 단어 성장에는 넣지 않아요.'),
+    h('div', { class: 'result-btns' },
+      h('button', { class: 'btn primary', onclick: () => startSay({ setId: null }) }, '🗣️ 더 하기'),
+      h('button', { class: 'btn ghost', onclick: () => { closeOverlay(); render(); } }, '닫기'))));
+}

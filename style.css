@@ -467,3 +467,10 @@ textarea.mean-input { resize: vertical; line-height: 1.45; }
 .answer-box.good { border: 3px solid var(--green2); }
 .btn.naver { background: #e9f9ee; color: #03a94d; }
 .n-logo { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; background: #03c75a; color: #fff; font-size: 13px; font-family: system-ui, sans-serif; font-weight: 800; }
+
+/* ---------- 🗣️ 따라 말하기 ---------- */
+.practice-tag { text-align: center; font-size: 13px; color: #1f9b78; background: var(--mint2); border-radius: 999px; padding: 6px 12px; margin: 0 auto 12px; width: fit-content; }
+.said.good { border: 3px solid var(--green2); }
+.said.retry { border: 3px solid var(--yel2); }
+.said .fb-title { margin: 0 0 4px; font-size: 18px; }
+.said small { display: block; color: var(--sub); font-size: 13px; }
