@@ -398,10 +398,29 @@ async function showHanjaByReading(text) {
   card.append(extLinks(syls.join(''), 'hanja'), h('p', { class: 'source' }, '출처: 앱에 들어 있는 한자 8급 50자 · libhangul 한자 사전 (BSD-3)'));
   box.append(card);
 }
-function extLinks(term, lang) {
+/* 네이버 사전: 공개 사전 API가 없어 링크로 엽니다. 안드로이드에서는 네이버 사전 앱으로 열기를 먼저 시도해요. */
+const NAVER_DIC_APP = 'com.nhn.android.naverdic'; // 네이버 사전 앱 (Play 스토어 id)
+function naverLinks(term, lang) {
   const q = encodeURIComponent(term);
-  const url = lang === 'en' ? `https://en.dict.naver.com/#/search?query=${q}` : lang === 'hanja' ? `https://hanja.dict.naver.com/#/search?query=${q}` : `https://ko.dict.naver.com/#/search?query=${q}`;
-  return h('div', { class: 'ext' }, h('a', { class: 'btn small naver', href: url, target: '_blank', rel: 'noopener' }, h('b', { class: 'n-logo' }, 'N'), ' 네이버 사전에서 보기 ↗'));
+  const sub = lang === 'en' ? 'en' : lang === 'hanja' ? 'hanja' : 'ko';
+  const web = `https://${sub}.dict.naver.com/#/search?query=${q}`;
+  // 앱 열기 주소에는 '#'를 쓸 수 없어서, '#' 없는 옛 검색 주소를 씁니다 (사이트가 새 주소로 넘겨 줘요)
+  const plain = sub === 'hanja' ? `hanja.dict.naver.com/search?query=${q}` : `${sub}.dict.naver.com/search.nhn?query=${q}`;
+  const intent = `intent://${plain}#Intent;scheme=https;package=${NAVER_DIC_APP};S.browser_fallback_url=${encodeURIComponent(web)};end`;
+  return { web, intent };
+}
+function extLinks(term, lang) {
+  const { web, intent } = naverLinks(term, lang);
+  const android = /Android/i.test(navigator.userAgent);
+  return h('div', { class: 'ext' }, h('a', {
+    class: 'btn small naver', href: web, target: '_blank', rel: 'noopener', onclick: e => {
+      if (!android || ST().naverApp === false) return; // 아이폰·PC, 또는 '웹으로 열기'로 정했으면 그냥 웹
+      e.preventDefault();
+      try { navigator.clipboard && navigator.clipboard.writeText(term).catch(() => { }); } catch (err) { }
+      toast('네이버 사전 앱을 여는 중… 검색창이 비어 있으면 붙여넣기 하세요 (단어를 복사해 뒀어요)', 3500);
+      setTimeout(() => { location.href = intent; }, 150); // 앱이 없으면 네이버 사전 웹으로 열려요
+    },
+  }, h('b', { class: 'n-logo' }, 'N'), android && ST().naverApp !== false ? ' 네이버 사전 앱에서 보기' : ' 네이버 사전에서 보기 ↗'));
 }
 function showResult(r) {
   const box = $('#result'); if (!box) return;
@@ -1149,6 +1168,7 @@ function settingsBlock() {
     h('label', { class: 'set-row' }, h('span', {}, '읽어 주는 빠르기'), rate),
     vsel ? h('label', { class: 'set-row col' }, h('span', {}, '영어 목소리'), vsel) : null,
     h('label', { class: 'toggle' }, sfxT, h('span', {}, '효과음')),
+    /Android/i.test(navigator.userAgent) ? h('label', { class: 'toggle' }, h('input', { type: 'checkbox', checked: s.naverApp !== false, onchange: e => { s.naverApp = e.target.checked; save(); } }), h('span', {}, 'N 네이버 사전은 앱으로 열기 (끄면 웹으로)')) : null,
     h('div', { class: 'set-btns' },
       h('button', { class: 'btn small', onclick: openProfiles }, '👭 사람 바꾸기·추가'),
       h('button', { class: 'btn small', onclick: openShare }, '💌 단어 나누기'),
