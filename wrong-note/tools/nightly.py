@@ -13,6 +13,9 @@
   crop PID BOOK PDF x0 y0 x1 y1   문제 그림 잘라 올리고 문제에 연결 (미리보기 경로 출력)
   update PID JSON                 문제 문서에 필드 합치기 (answer, solution, answerType, types, unit, status ...)
   done PID                        정답·그림이 있으면 status=ready로
+  concepts BOOK                   그 책에서 찾아 둔 개념 상자 목록
+  newconcept BOOK PDF x0 y0 x1 y1 TITLE TEXT   개념 상자를 잘라 올리고 목록에 더하기(id 출력)
+  concept PID CONCEPT_ID          문제에 개념 붙이기 (여러 문제가 같은 개념 그림을 함께 씀)
   summary [DAYS]                  주간 메모용 요약(JSON)
   report KID TEXT                 주간 분석 메모 저장
 """
@@ -96,6 +99,13 @@ def unit_of(book, page):
     return ''
 
 
+def unit_pdf_range(book, page):
+    for u in book.get('units', []):
+        if u['from'] <= int(page) <= u['to']:
+            return [u['from'] + int(book['offset']), u['to'] + int(book['offset'])]
+    return None
+
+
 def page_image(book_id, pdf):
     p = os.path.join(CACHE, book_id, f'p{int(pdf):03d}.jpg')
     if not os.path.exists(p):
@@ -110,6 +120,8 @@ def cmd_pending():
     boxes = storage_json('boxes.json', {})
     answers = storage_json('answers.json', {})
     amap = storage_json('answer-map.json', {})
+    concepts = storage_json('concepts.json', {})
+    asked = {r['id'] for r in docs('progress') if (r['data'] or {}).get('needConcept')}
     out = []
     for r in docs('problem'):
         p = r['data']
@@ -124,6 +136,8 @@ def cmd_pending():
             need.append('types')
         if not p.get('unit'):
             need.append('unit')
+        if not (p.get('conceptImg') or (p.get('concept') or '').strip()):
+            need.append('concept')
         if not need:
             continue
         src = p.get('src') or {}
@@ -136,7 +150,12 @@ def cmd_pending():
                         knownBox=(boxes.get(b['id'], {}).get(str(pdf), {}) or {}).get(str(src.get('num'))),
                         knownAnswer=(answers.get(b['id'], {}).get(str(src['page']), {}) or {}).get(str(src.get('num'))),
                         answerPdf=amap.get(b['id'], {}).get(str(src['page'])),
-                        answerRange=[b['answerStartPdf'], b['pdfPages']])
+                        answerRange=[b['answerStartPdf'], b['pdfPages']],
+                        unitPdfRange=unit_pdf_range(b, src['page']),
+                        knownConcepts=[{k: c[k] for k in ('id', 'pdf', 'title', 'text')} for c in concepts.get(b['id'], [])
+                                       if unit_pdf_range(b, src['page']) and unit_pdf_range(b, src['page'])[0] <= c['pdf'] <= unit_pdf_range(b, src['page'])[1]])
+        if p['id'] in asked:
+            item['kidAskedConcept'] = True
         out.append(item)
     print(json.dumps(out, ensure_ascii=False, indent=1))
 
@@ -199,6 +218,55 @@ def cmd_crop(pid, book_id, pdf, x0, y0, x1, y1):
     if old and old.startswith('img_n'):
         rest('DELETE', f'wn_images?id=eq.{old}')
     print(json.dumps({'img': img_id, 'preview': prev, 'bytes': len(b.getvalue())}))
+
+
+def crop_upload(book_id, pdf, x0, y0, x1, y1, name):
+    from PIL import Image
+    im = Image.open(page_image(book_id, pdf)).convert('RGB')
+    W, H = im.size
+    box = [max(0, int(float(x0) * W)), max(0, int(float(y0) * H)), min(W, int(float(x1) * W)), min(H, int(float(y1) * H))]
+    c = im.crop(box)
+    sc = min(1.0, 1400 / max(c.size))
+    if sc < 1:
+        c = c.resize((int(c.size[0] * sc), int(c.size[1] * sc)))
+    b = io.BytesIO()
+    c.save(b, 'JPEG', quality=84)
+    prev = os.path.join(CACHE, f'{name}.jpg')
+    open(prev, 'wb').write(b.getvalue())
+    img_id = 'img_n' + base64.b32encode(os.urandom(6)).decode().lower().rstrip('=')
+    rest('POST', 'wn_images', [{'family_id': family(), 'id': img_id, 'mime': 'image/jpeg', 'b64': base64.b64encode(b.getvalue()).decode()}], prefer='return=minimal')
+    return img_id, prev
+
+
+def cmd_concepts(book_id):
+    print(json.dumps(storage_json('concepts.json', {}).get(book_id, []), ensure_ascii=False, indent=1))
+
+
+def cmd_newconcept(book_id, pdf, x0, y0, x1, y1, title, text):
+    img_id, prev = crop_upload(book_id, pdf, x0, y0, x1, y1, f'concept-{book_id}-{pdf}')
+    allc = storage_json('concepts.json', {})
+    lst = allc.setdefault(book_id, [])
+    cid = f'{book_id}-c{len(lst) + 1}'
+    lst.append({'id': cid, 'pdf': int(pdf), 'box': [float(x0), float(y0), float(x1), float(y1)], 'title': title, 'text': text, 'img': img_id})
+    save_storage_json('concepts.json', allc)
+    print(json.dumps({'id': cid, 'img': img_id, 'preview': prev}, ensure_ascii=False))
+
+
+def cmd_concept(pid, cid):
+    allc = storage_json('concepts.json', {})
+    c = next((c for lst in allc.values() for c in lst if c['id'] == cid), None)
+    if not c:
+        raise SystemExit('그 개념이 없어요: ' + cid)
+    bk = books()
+    book_id = cid.rsplit('-c', 1)[0]
+    b = bk.get(book_id, {})
+    page = int(c['pdf']) - int(b.get('offset', 0))
+    cmd_update(pid, json.dumps({'conceptImg': c['img'], 'concept': c['text'], 'conceptFrom': f"{b.get('title', '')} {page}쪽 · {c['title']}"}, ensure_ascii=False))
+    fam = family()
+    g = get_doc('progress', pid)
+    if g and g.get('needConcept'):
+        g['needConcept'] = False
+        put_doc(fam, 'progress', pid, g)
 
 
 def new_progress(p):

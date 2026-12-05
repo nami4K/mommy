@@ -19,8 +19,13 @@
       ("○쪽" 머리글과 문제 번호로 찾기), 그 장에 나온 쪽들의 정답을 모두 `answers BOOK PAGE JSON`으로, 위치를 `amap BOOK PAGE PDF`로 저장.
       한 쪽 안에서 번호가 이어지는 묶음(예: Jump3 1~18번)이 있으니 쪽 머리글을 꼭 확인합니다.
    3. `update PID JSON`으로 `answer`(짧게, 여러 칸은 쉼표, 같은 뜻 다른 표기는 `|`), `solution`(해설 문장 그대로 요약),
-      `answerType`(그리기·잇기·고르기 등 글로 채점하기 어려우면 `self`), `types`(js/logic.js `TYPE_GROUPS`에서 1~2개, 없으면 새 이름), `unit`(pending의 unit).
-   4. `done PID` → 그림과 정답이 있으면 `ready`가 되어 아이 화면에 나옵니다.
+      `answerType`(그리기·잇기·고르기 등 글로 채점하기 어려우면 `self`), `types`(js/logic.js `TYPE_GROUPS`의 이름을 **글자 그대로** 1~2개. 정말 맞는 것이 없을 때만 새 이름), `unit`(pending의 unit).
+   4. **개념** (`need`에 concept): 아이가 "방법(공식)을 몰랐어요"를 고르면 보여 줄 문제집의 개념 설명입니다.
+      `knownConcepts`(그 단원에서 이미 잘라 둔 개념 상자)에 맞는 것이 있으면 `concept PID 개념id`.
+      없으면 그 단원의 **Jump1 핵심알기** 장들(`unitPdfRange` 안, 보통 짝수 장마다 위쪽 상자)을 한 번 보고,
+      상자마다 `newconcept BOOK PDF x0 y0 x1 y1 "제목" "아이에게 하는 한두 문장 설명"`으로 모두 저장한 뒤 맞는 것을 붙입니다.
+      `kidAskedConcept`가 있는 문제는 아이가 직접 물어본 것이니 먼저 합니다.
+   5. `done PID` → 그림과 정답이 있으면 `ready`가 되어 아이 화면에 나옵니다.
 3. 정답을 확신할 수 없으면 `answer`를 비워 두고 `update PID '{"reason":""}'`처럼 다른 칸만 채운 뒤 두세요(엄마 '확인' 탭에 남음). 지어내지 않습니다.
 4. **일요일 2시 13분 실행에서만**: `python3 nightly.py summary 7`을 보고 아이마다 `report KID "메모"` 저장.
    메모는 5~8줄: 이번 주 틀린 유형과 어떻게 틀리는지(아이가 쓴 답·틀린 이유 근거), 다시 맞힌 것, 집에서 해 볼 연습 1~2개.
