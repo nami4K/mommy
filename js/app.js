@@ -85,17 +85,18 @@ function bestStreak() {
 }
 function stats() {
   const ws = Object.values(W());
-  let correct = 0, nohint = 0, bloom = 0, master = 0, recovered = 0, hints = 0;
+  let spell = 0, correct = 0, nohint = 0, bloom = 0, master = 0, recovered = 0, hints = 0;
   for (const w of ws) {
     const s = w.s; if (!s) continue;
     correct += s.right; nohint += s.nh; hints += s.hints;
+    if (w.sp) spell += w.sp.nh;
     if (w.starred && s.level >= 4) bloom++;
     if (w.starred && s.level >= 5) master++;
     if (s.recovered) recovered++;
   }
   let sessions = 0; for (const e of Object.values(LOG())) sessions += (e.s || 0) + (e.f || 0);
   const sentences = ((DB.sentences || {})[DB.current] || []).length;
-  return { words: ws.filter(w => w.starred).length, correct, nohint, hints, bloom, master, recovered, sessions, sentences, streak: curStreak(), bestStreak: bestStreak() };
+  return { words: ws.filter(w => w.starred).length, correct, nohint, hints, bloom, master, recovered, sessions, sentences, spell, streak: curStreak(), bestStreak: bestStreak() };
 }
 const reqValue = (st, t) => t === 'streak' ? st.bestStreak : st[t];
 const itemKey = it => it.cat + '.' + it.id;
@@ -400,7 +401,7 @@ async function showHanjaByReading(text) {
 function extLinks(term, lang) {
   const q = encodeURIComponent(term);
   const url = lang === 'en' ? `https://en.dict.naver.com/#/search?query=${q}` : lang === 'hanja' ? `https://hanja.dict.naver.com/#/search?query=${q}` : `https://ko.dict.naver.com/#/search?query=${q}`;
-  return h('div', { class: 'ext' }, h('a', { href: url, target: '_blank', rel: 'noopener' }, '네이버 사전에서 더 보기 ↗'));
+  return h('div', { class: 'ext' }, h('a', { class: 'btn small naver', href: url, target: '_blank', rel: 'noopener' }, h('b', { class: 'n-logo' }, 'N'), ' 네이버 사전에서 보기 ↗'));
 }
 function showResult(r) {
   const box = $('#result'); if (!box) return;
@@ -614,7 +615,7 @@ function openWord(id) {
       w.lang !== 'hanja' ? h('button', { class: 'icon-btn big', onclick: () => speakWord(w) }, '🔊') : null),
     (w.parts && w.parts.length) ? h('div', { class: 'hanja-parts' }, w.parts.map(p => h('div', { class: 'hanja-part' }, h('b', {}, p.ch), h('span', {}, p.hun || '?')))) : null,
     h('h4', { class: 'label' }, '뜻'), mean,
-    h('div', { class: 'mini-stats' }, h('span', {}, `본 횟수 ${s.seen}`), h('span', {}, `맞힘 ${s.right}`), h('span', {}, `힌트 ${s.hints}`), h('span', {}, `틀림 ${s.wrong}`)),
+    h('div', { class: 'mini-stats' }, h('span', {}, `본 횟수 ${s.seen}`), h('span', {}, `맞힘 ${s.right}`), h('span', {}, `힌트 ${s.hints}`), h('span', {}, `틀림 ${s.wrong}`), w.sp ? h('span', {}, `✍️ 스펠링 맞힘 ${w.sp.right} · 틀림 ${w.sp.wrong}`) : null),
     s.hist ? h('div', {}, h('h4', { class: 'label' }, '최근 기록 ', h('small', {}, '🟢 혼자 맞힘 · 🟡 힌트 · 🔴 틀림')), dots) : null,
     h('h4', { class: 'label' }, '예문 (힌트)'), exList,
     h('form', { class: 'inline-form', onsubmit: e => { e.preventDefault(); const t = newEx.value.trim(); if (!t) return; (w.examples ||= []).unshift(t); newEx.value = ''; save(); fillEx(); } }, newEx, h('button', { class: 'btn small' }, '넣기')),
@@ -661,14 +662,20 @@ function viewTest(m) {
       h('button', { class: 'btn primary', onclick: () => go('search') }, '단어 찾으러 가기'))));
     return;
   }
-  const modes = [['choice', '🎯', '뜻 고르기', '영어를 듣고 4개 중에서 뜻을 골라요'], ['listen', '👂', '듣고 고르기', '단어는 숨기고 소리만 들려줘요. 듣고 뜻을 골라요'], ['flip', '🃏', '말하고 넘기기', '뜻을 소리 내어 말하고, 눌러서 확인하고, 밀어서 넘겨요'], ['flash', '⚡', '반짝 플래시', '카드가 자동으로 휙휙 넘어가요. 보고 듣기만!'], ['sentence', '🎤', '말로 문장 만들기', '단어를 넣어 문장을 말하면 AI 선생님이 봐 주고 더 좋은 표현을 알려줘요']];
+  const modes = [['choice', '🎯', '뜻 고르기', '영어를 듣고 4개 중에서 뜻을 골라요'], ['listen', '👂', '듣고 고르기', '단어는 숨기고 소리만 들려줘요. 듣고 뜻을 골라요'], ['spell', '✍️', '스펠링 쓰기', '뜻을 보거나 소리를 듣고 영어 철자를 써요 (학교 단어 시험처럼)'], ['flip', '🃏', '말하고 넘기기', '뜻을 소리 내어 말하고, 눌러서 확인하고, 밀어서 넘겨요'], ['flash', '⚡', '반짝 플래시', '카드가 자동으로 휙휙 넘어가요. 보고 듣기만!'], ['sentence', '🎤', '말로 문장 만들기', '단어를 넣어 문장을 말하면 AI 선생님이 봐 주고 더 좋은 표현을 알려줘요']];
   const sets = mySets().filter(x => curSubj() === 'all' || x.words.some(y => y[1] === curSubj()));
   if (s.scope && s.scope !== 'all' && !sets.some(x => x.id === s.scope)) s.scope = 'all';
   const countLine = h('p', { class: 'note' });
-  const updCount = () => { const n = testPool({ setId: s.scope !== 'all' ? s.scope : null, lang: curSubj(), onlyWrong: s.onlyWrong }).length; countLine.textContent = `지금 고른 조건의 단어: ${n}개`; };
+  const updCount = () => { const n = testPool({ setId: s.scope !== 'all' ? s.scope : null, lang: curSubj(), onlyWrong: s.onlyWrong, mode: s.mode }).length; countLine.textContent = s.mode === 'spell' ? `스펠링을 쓸 영어 단어: ${n}개` : `지금 고른 조건의 단어: ${n}개`; };
   const modeBox = h('div', { class: 'modes' });
+  const spellBox = h('div', { class: 'spell-opts' + (s.mode === 'spell' ? '' : ' hidden') },
+    h('h4', { class: 'label' }, '✍️ 스펠링 문제는?'),
+    segmented([['meaning', '뜻 보고 쓰기'], ['listen', '듣고 쓰기']], s.spellAsk || 'meaning', v => { s.spellAsk = v; save(); }, 'small'),
+    h('h4', { class: 'label' }, '✍️ 어떻게 쓸까요?'),
+    segmented([['tiles', '🔤 글자 블록'], ['keyboard', '⌨️ 키보드'], ['paper', '📝 종이에']], s.spellHow || 'tiles', v => { s.spellHow = v; save(); }, 'small'),
+    h('p', { class: 'note' }, '글자 블록: 섞인 글자를 차례로 눌러요 · 키보드: 직접 쳐요 · 종이에: 공책에 써 보고 정답을 확인해요'));
   modes.forEach(([id, ic, name, desc]) => modeBox.append(h('button', {
-    class: 'mode' + (s.mode === id ? ' on' : ''), onclick: e => { s.mode = id; save(); [...modeBox.children].forEach(b => b.classList.remove('on')); e.currentTarget.classList.add('on'); },
+    class: 'mode' + (s.mode === id ? ' on' : ''), onclick: e => { s.mode = id; save(); [...modeBox.children].forEach(b => b.classList.remove('on')); e.currentTarget.classList.add('on'); spellBox.classList.toggle('hidden', id !== 'spell'); updCount(); },
   }, h('span', { class: 'mode-ic' }, ic), h('span', {}, h('b', {}, name), h('small', {}, desc)))));
   const onlyWrong = h('input', { type: 'checkbox', checked: !!s.onlyWrong, onchange: e => { s.onlyWrong = e.target.checked; save(); updCount(); } });
   const speak = h('input', { type: 'checkbox', checked: s.speak !== false, onchange: e => { s.speak = e.target.checked; save(); } });
@@ -678,7 +685,7 @@ function viewTest(m) {
     h('h4', { class: 'label' }, '무엇으로 할까요?'),
     sets.length ? segmented([['all', '⭐ 내 별 단어 전체'], ...sets.map(x => [x.id, '📚 ' + x.name])], s.scope || 'all', v => { s.scope = v; save(); updCount(); }) : null,
     countLine,
-    h('h4', { class: 'label' }, '어떻게 할까요?'), modeBox,
+    h('h4', { class: 'label' }, '어떻게 할까요?'), modeBox, spellBox,
     h('h4', { class: 'label' }, '오늘은 몇 장?'),
     segmented([[10, '10장'], [15, '15장'], [20, '20장'], [30, '30장'], ['all', '전부']].map(([v, l]) => [String(v), l]), String(s.size), v => { s.size = v === 'all' ? 'all' : +v; save(); }),
     h('label', { class: 'toggle' }, speak, h('span', {}, '🔊 영어로 읽어 주기')),
@@ -689,8 +696,16 @@ function viewTest(m) {
 }
 const tile = (ic, n, label) => h('div', { class: 'tile' }, h('span', { class: 'tile-ic' }, ic), h('b', {}, n), h('small', {}, label));
 
+/* 스펠링 기록은 뜻 기록(w.s)과 따로(w.sp) 둬요 */
+const srsOf = (w, mode) => (mode === 'spell' ? w.sp : w.s) || newSrs();
+const canSpell = w => w.lang === 'en' && /[a-z]/i.test(w.term);
 function testPool(f = {}) {
   let pool = f.setId && SETS()[f.setId] ? setWordsOf(f.setId) : starred();
+  if (f.mode === 'spell') {
+    pool = pool.filter(canSpell);
+    if (f.onlyWrong) pool = pool.filter(w => w.sp && w.sp.wrong > 0 && w.sp.level < 3);
+    return pool;
+  }
   if (f.lang && f.lang !== 'all') pool = pool.filter(w => w.lang === f.lang);
   if (f.onlyWrong) pool = pool.filter(inWrongNote);
   return pool;
@@ -699,7 +714,7 @@ function buildQueue(n, f) {
   const now = Date.now();
   const pool = testPool(f);
   const items = pool.map(w => {
-    const s = w.s || newSrs(); let wt = 1;
+    const s = srsOf(w, f.mode); let wt = 1;
     if (!s.seen) wt = 2.5;
     if (s.due <= now) wt *= 2.5;
     wt *= 1 + ((s.wrong * 2 + s.hints) / (s.seen + 1)) * 2.5; // 자주 틀릴수록·힌트를 많이 볼수록 더 자주
@@ -715,11 +730,11 @@ function startTest(opts = {}) {
   const s = ST();
   const n = s.size === 'all' ? 9999 : (+s.size || 15);
   const mode = opts.mode || s.mode;
-  const f = { setId: opts.setId !== undefined ? opts.setId : (s.scope !== 'all' ? s.scope : null), lang: opts.lang || curSubj(), onlyWrong: opts.onlyWrong ?? s.onlyWrong };
+  const f = { mode, setId: opts.setId !== undefined ? opts.setId : (s.scope !== 'all' ? s.scope : null), lang: opts.lang || curSubj(), onlyWrong: opts.onlyWrong ?? s.onlyWrong };
   if (mode === 'sentence' && !opts.mode) return startSentences(f);
   const ids = buildQueue(n, f);
-  if (!ids.length) { toast(f.onlyWrong ? '오답노트가 비어 있어요!' : '이 조건으로 테스트할 단어가 없어요'); return; }
-  const before = {}; ids.forEach(id => { before[id] = (W()[id].s || newSrs()).level; });
+  if (!ids.length) { toast(mode === 'spell' && !f.onlyWrong ? '스펠링을 쓸 영어 단어가 없어요' : f.onlyWrong ? '오답노트가 비어 있어요!' : '이 조건으로 테스트할 단어가 없어요'); return; }
+  const before = {}; ids.forEach(id => { before[id] = srsOf(W()[id], mode).level; });
   T = { mode, filter: f, queue: ids.map(id => ({ id })), i: 0, res: [], retries: {}, before, timer: null, token: 0, paused: false };
   Speech.stop(); openFull(); renderCard();
 }
@@ -735,6 +750,7 @@ function renderCard() {
     h('span', { class: 'count' }, `${T.i + 1}/${T.queue.length}`)));
   if (T.mode === 'flash') return renderFlash(o, w, q);
   if (T.mode === 'flip') return renderFlip(o, w, q);
+  if (T.mode === 'spell') return renderSpell(o, w, q);
   return renderChoice(o, w, q);
 }
 function cardFront(w, q) {
@@ -778,6 +794,98 @@ function renderChoice(o, w, q) {
       w.lang !== 'hanja' ? h('button', { class: 'tool', onclick: () => speakWord(w) }, '🔊 다시 듣기') : null,
       h('button', { class: 'tool', onclick: () => answerChoice(w, q, null, null, grid, card) }, '🤔 모르겠어')));
   if (ST().speak !== false || listen) speakWord(w);
+}
+/* ✍️ 스펠링 쓰기 */
+function renderSpell(o, w, q) {
+  const st = ST(), how = st.spellHow || 'tiles', ask = st.spellAsk || 'meaning';
+  const answer = w.term.trim();
+  const isL = c => /[a-z]/i.test(c);
+  const norm = t => t.toLowerCase().replace(/\s+/g, ' ').trim();
+  const letters = [...answer].filter(isL).map(c => c.toLowerCase());
+  const say = () => Speech.say(answer, 'en');
+  const front = h('div', { class: 'face' },
+    q.retry ? h('span', { class: 'retry-tag' }, '다시 도전!') : null,
+    h('span', { class: 'tag t-en' }, '✍️ 스펠링'),
+    ask === 'listen'
+      ? [h('button', { class: 'listen-btn', 'aria-label': '다시 듣기', onclick: say }, '🔊'), h('div', { class: 'pron' }, '잘 듣고 영어로 써요')]
+      : [h('div', { class: 'meaning' }, w.meaning), h('div', { class: 'pron' }, '이 뜻의 영어 단어를 써요'), h('button', { class: 'mini', onclick: say }, '🔊 소리 듣기')]);
+  const card = h('div', { class: 'flash-card in spell-card' }, front);
+  const slotsBox = h('div', { class: 'slots' });
+  const fb = h('div', {});
+  let typed = []; // 글자 블록으로 고른 글자들
+  const drawSlots = (shown) => {
+    slotsBox.innerHTML = ''; let k = 0;
+    for (const c of answer) {
+      if (!isL(c)) { slotsBox.append(h('span', { class: c === ' ' ? 'slot gap' : 'slot fixed' }, c === ' ' ? '' : c)); continue; }
+      const v = shown ? shown[k] : '';
+      slotsBox.append(h('span', { class: 'slot' + (v ? ' filled' : '') }, v || '')); k++;
+    }
+  };
+  function done(given) {
+    if (T.answered) return; T.answered = true;
+    const ok = norm(given) === norm(answer);
+    record(w, q, ok ? (T.hinted ? 'h' : 'o') : 'x');
+    say();
+    fb.innerHTML = '';
+    if (ok) {
+      fb.append(h('div', { class: 'answer-box good' }, h('div', { class: 'fb-title' }, T.hinted ? '⭕ 맞았어요! (힌트 사용)' : '⭕ 맞았어요!'), h('div', { class: 'spell-answer' }, answer)));
+      burst(card); sfx('ok'); setTimeout(next, 1300);
+    } else {
+      const g = [...norm(given)], a = [...norm(answer)];
+      const mine = g.length ? h('div', { class: 'spell-mine' }, '내가 쓴 것: ', g.map((c, i) => h('b', { class: c === a[i] ? 'ok' : 'no' }, c === ' ' ? ' ' : c))) : null;
+      fb.append(h('div', { class: 'answer-box' }, h('div', {}, '정답은'), h('div', { class: 'spell-answer' }, answer), mine,
+        h('div', { class: 'again-note' }, '조금 있다가 다시 나와요 💪'), h('button', { class: 'btn primary', onclick: next }, '다음 ▶')));
+      sfx('no'); card.classList.add('shake');
+    }
+  }
+  const hintBtn = h('button', {
+    class: 'tool hint', onclick: () => {
+      if (T.answered) return;
+      T.hinted = true; hintBtn.classList.add('used');
+      if (how === 'tiles') { // 다음 글자 하나를 넣어 줘요
+        const need = letters[typed.length]; if (!need) return;
+        const t = [...tileBox.children].find(b => !b.disabled && b.textContent === need);
+        if (t) t.click();
+      } else if (how === 'keyboard') {
+        const cur = norm(inp.value), pre = answer.toLowerCase();
+        let i = 0; while (i < cur.length && cur[i] === pre[i]) i++;
+        inp.value = answer.slice(0, Math.min(answer.length, i + 1)).toLowerCase(); inp.focus();
+      } else { slotsBox.firstChild && (slotsBox.querySelector('.slot:not(.gap):not(.fixed)').textContent = letters[0]); }
+    },
+  }, '💡 한 글자 힌트');
+  let tileBox = null, inp = null, input;
+  if (how === 'tiles') {
+    const pool = 'abcdefghijklmnopqrstuvwxyz'.split('').filter(c => !letters.includes(c));
+    const extra = letters.length >= 3 ? shuffle(pool).slice(0, letters.length >= 6 ? 3 : 2) : [];
+    tileBox = h('div', { class: 'tiles-box' });
+    shuffle([...letters, ...extra]).forEach(c => tileBox.append(h('button', {
+      class: 'tile-l', onclick: e => {
+        if (T.answered || typed.length >= letters.length) return;
+        typed.push(c); e.currentTarget.disabled = true; e.currentTarget.dataset.n = typed.length; drawSlots(typed);
+        if (typed.length === letters.length) {
+          let k = 0; done([...answer].map(ch => (isL(ch) ? typed[k++] : ch)).join(''));
+        }
+      },
+    }, c)));
+    input = h('div', {}, tileBox, h('div', { class: 't-tools' },
+      h('button', { class: 'tool', onclick: () => { if (T.answered || !typed.length) return; const n = typed.length; typed.pop(); const b = [...tileBox.children].find(x => x.dataset.n == n); if (b) { b.disabled = false; delete b.dataset.n; } drawSlots(typed); } }, '⌫ 지우기'),
+      hintBtn));
+  } else if (how === 'keyboard') {
+    inp = h('input', { class: 'input spell-input', type: 'text', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'done', placeholder: '영어로 써요' });
+    inp.addEventListener('input', () => drawSlots([...inp.value.toLowerCase().replace(/[^a-z]/g, '')]));
+    input = h('form', { onsubmit: e => { e.preventDefault(); if (inp.value.trim()) done(inp.value); } }, inp,
+      h('div', { class: 't-tools' }, h('button', { class: 'btn primary', type: 'submit' }, '확인'), hintBtn));
+    setTimeout(() => inp.focus(), 300);
+  } else {
+    const judge = h('div', { class: 'judge hidden' },
+      h('button', { class: 'judge-btn no', onclick: () => { if (T.answered) return; T.answered = true; record(w, q, 'x'); sfx('no'); setTimeout(next, 400); } }, '😅 틀렸어'),
+      h('button', { class: 'judge-btn yes', onclick: () => { if (T.answered) return; T.answered = true; record(w, q, T.hinted ? 'h' : 'o'); sfx('ok'); burst(card); setTimeout(next, 500); } }, '😊 맞았어'));
+    input = h('div', {}, h('p', { class: 'note center' }, '공책에 써 보고, 다 쓰면 정답을 확인해요'),
+      h('div', { class: 't-tools' }, h('button', { class: 'btn primary', onclick: e => { drawSlots(letters); slotsBox.classList.add('reveal'); say(); e.currentTarget.remove(); judge.classList.remove('hidden'); } }, '정답 보기'), hintBtn), judge);
+  }
+  drawSlots(how === 'paper' ? null : []);
+  o.append(h('div', { class: 'card-stage' }, card), slotsBox, input, fb);
+  if (ask === 'listen') say(); // 듣고 쓰기는 바로 읽어 줘요
 }
 function makeChoices(w) {
   const right = w.meaning, out = [];
@@ -869,7 +977,7 @@ function renderFlash(o, w, q) {
   })();
 }
 function record(w, q, r) {
-  const s = w.s ||= newSrs();
+  const s = T.mode === 'spell' ? (w.sp ||= newSrs()) : (w.s ||= newSrs());
   s.seen++; s.last = Date.now();
   if (T.hinted) s.hints++;
   if (!q.retry) {
@@ -917,7 +1025,7 @@ function finishTest() {
   const first = t.res.filter(x => !x.retry && x.r !== 'f');
   const nh = first.filter(x => x.r === 'o').length, hint = first.filter(x => x.r === 'h').length, wrong = first.filter(x => x.r === 'x').length;
   const comeback = t.res.filter(x => x.retry && x.r !== 'x').length;
-  const grew = Object.keys(t.before).map(id => W()[id]).filter(w => w && w.s && w.s.level > t.before[w.id]);
+  const grew = Object.keys(t.before).map(id => W()[id]).filter(w => w && srsOf(w, t.mode).level > t.before[w.id]);
   const ratio = first.length ? nh / first.length : 0;
   const title = ratio >= 0.8 ? '반짝반짝! 거의 다 알아요' : ratio >= 0.5 ? '쑥쑥 자라고 있어요' : '도전한 만큼 자라요';
   // 나와 비교: 지난 7일 평균 '힌트 없이 맞힌 비율'
@@ -932,7 +1040,7 @@ function finishTest() {
     h('h2', {}, title),
     h('div', { class: 'tiles' }, tile('🌟', nh, '혼자 맞힘'), tile('💡', hint, '힌트로 맞힘'), tile('🔁', wrong, '다시 볼 단어'), comeback ? tile('💪', comeback, '다시 도전 성공') : null),
     compare ? h('p', { class: 'compare' }, compare) : null,
-    grew.length ? h('div', { class: 'card' }, h('h4', { class: 'label' }, `🌱 자란 단어 ${grew.length}개`),
+    grew.length ? h('div', { class: 'card' }, h('h4', { class: 'label' }, t.mode === 'spell' ? `✍️ 스펠링이 자란 단어 ${grew.length}개` : `🌱 자란 단어 ${grew.length}개`),
       h('div', { class: 'grew' }, grew.map(w => h('div', { class: 'grew-item' }, h('span', { html: plantSVG(t.before[w.id], 'plant sm') }), '→', h('span', { html: plantSVG(w.s.level, 'plant sm') }), h('b', {}, w.term), h('small', {}, STAGES[w.s.level]))))) : null,
     !grew.length && hint ? h('p', { class: 'note center' }, '힌트 없이 맞히면 단어가 한 단계 자라요 🌱') : null,
     unlockBlock(newly),

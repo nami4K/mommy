@@ -64,7 +64,8 @@ function viewSets(box) {
           h('small', {}, `🌸 ${bloom}/${ws.length}`, wrong ? ` · 🔁 ${wrong}` : '')) : h('small', { class: 'warn-text' }, '이 사람에게는 아직 안 줬어요')),
       ws.length ? h('div', { class: 'set-actions' },
         h('button', { class: 'btn small primary', onclick: () => startTest({ setId: s.id, lang: s.words.every(x => x[1] === s.words[0][1]) ? s.words[0][1] : curSubj(), mode: testMode() }) }, '🎯 테스트'),
-        h('button', { class: 'btn small', onclick: () => startSentences({ setId: s.id, lang: s.words.every(x => x[1] === s.words[0][1]) ? s.words[0][1] : curSubj() }) }, '🎤 문장')) : null));
+        h('button', { class: 'btn small', onclick: () => startSentences({ setId: s.id, lang: s.words.every(x => x[1] === s.words[0][1]) ? s.words[0][1] : curSubj() }) }, '🎤 문장'),
+        s.words.some(x => x[1] === 'en') ? h('button', { class: 'btn small', onclick: () => startTest({ setId: s.id, mode: 'spell' }) }, '✍️ 스펠링') : null) : null));
   }
 }
 function openSet(id) {
@@ -81,6 +82,7 @@ function openSet(id) {
     h('div', { class: 'set-actions' },
       ws.length ? h('button', { class: 'btn small primary', onclick: () => { closeOverlay(); startTest({ setId: id, lang: 'all', mode: testMode() }); } }, '🎯 테스트') : null,
       ws.length ? h('button', { class: 'btn small', onclick: () => { closeOverlay(); startSentences({ setId: id, lang: 'all' }); } }, '🎤 문장 만들기') : null,
+      ws.some(canSpell) ? h('button', { class: 'btn small', onclick: () => { closeOverlay(); startTest({ setId: id, mode: 'spell' }); } }, '✍️ 스펠링 시험') : null,
       h('button', { class: 'btn small', onclick: () => sendSet(id) }, '📤 다른 기기로 보내기'),
       ws.length ? h('button', { class: 'btn small', onclick: () => sendReport(id) }, '📊 엄마에게 결과 보여주기') : null),
     reportBlock(id),

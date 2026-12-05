@@ -46,6 +46,7 @@ const REQ_LABEL = {
   streak: n => `${n}일 연속 공부`,
   recovered: n => `틀렸던 단어 ${n}개 이겨내기`,
   sentences: n => `말로 문장 ${n}개 만들기`,
+  spell: n => `스펠링 혼자 ${n}번 맞히기`,
 };
 const CATALOG = [
   { cat: 'hair', id: 'long', name: '긴 머리' }, { cat: 'hair', id: 'bob', name: '단발' }, { cat: 'hair', id: 'short', name: '짧은 머리' },
@@ -77,7 +78,7 @@ const CATALOG = [
   { cat: 'acc', id: 'starpin', name: '별 핀', req: ['words', 5] }, { cat: 'acc', id: 'heartclip', name: '하트 핀', req: ['correct', 10] },
   { cat: 'acc', id: 'catears', name: '고양이 귀', req: ['nohint', 10] }, { cat: 'acc', id: 'flowercrown', name: '꽃 왕관', req: ['bloom', 3] },
   { cat: 'acc', id: 'bunny', name: '토끼 귀', req: ['recovered', 3] }, { cat: 'acc', id: 'headphones', name: '헤드폰', req: ['nohint', 30] },
-  { cat: 'acc', id: 'bigribbon', name: '왕리본', req: ['streak', 7] }, { cat: 'acc', id: 'mic', name: '마이크', req: ['sentences', 5] }, { cat: 'acc', id: 'crown', name: '왕관', req: ['master', 20] },
+  { cat: 'acc', id: 'bigribbon', name: '왕리본', req: ['streak', 7] }, { cat: 'acc', id: 'mic', name: '마이크', req: ['sentences', 5] }, { cat: 'acc', id: 'pencil', name: '연필 핀', req: ['spell', 10] }, { cat: 'acc', id: 'crown', name: '왕관', req: ['master', 20] },
 
   { cat: 'face', id: 'none', name: '없음' }, { cat: 'face', id: 'glasses', name: '동글 안경', req: ['words', 15] },
   { cat: 'face', id: 'stickers', name: '볼 스티커', req: ['nohint', 40] },

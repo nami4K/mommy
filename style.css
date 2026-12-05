@@ -444,3 +444,26 @@ textarea.mean-input { resize: vertical; line-height: 1.45; }
 .sense-ex .ex-text { font-size: 13px; }
 .sense-ex .mini { padding: 1px 6px; margin-left: 4px; }
 .sense-ex .ex-tr { margin-top: 2px; font-size: 12px; }
+
+/* ---------- ✍️ 스펠링 쓰기 ---------- */
+.spell-opts.hidden { display: none; }
+.spell-card .face { min-height: 190px; }
+.slots { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 18px 0 6px; }
+.slot { width: 36px; height: 46px; border-radius: 10px; background: #fff; border-bottom: 4px solid var(--lav); display: grid; place-items: center; font-family: var(--round); font-size: 26px; box-shadow: var(--shadow); }
+.slot.filled { color: #7a5ce0; }
+.slot.gap { width: 14px; background: none; border: 0; box-shadow: none; }
+.slot.fixed { background: none; box-shadow: none; border-bottom: 0; }
+.slots.reveal .slot { color: #d9507f; }
+.tiles-box { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+.tile-l { width: 50px; height: 54px; border-radius: 14px; background: linear-gradient(135deg, #fff, #f3ecff); box-shadow: var(--shadow); font-family: var(--round); font-size: 28px; color: var(--ink); }
+.tile-l:active { transform: scale(.95); }
+.tile-l:disabled { opacity: .25; }
+.spell-input { font-family: var(--round); font-size: 26px; text-align: center; margin-top: 10px; letter-spacing: 2px; }
+.spell-answer { font-family: var(--round); font-size: 34px; color: #d9507f; letter-spacing: 1px; }
+.spell-mine { margin-top: 6px; font-size: 20px; letter-spacing: 2px; }
+.spell-mine b { font-weight: 400; font-family: var(--round); padding: 0 1px; }
+.spell-mine b.ok { color: var(--green); }
+.spell-mine b.no { color: var(--red); text-decoration: underline; }
+.answer-box.good { border: 3px solid var(--green2); }
+.btn.naver { background: #e9f9ee; color: #03a94d; }
+.n-logo { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; background: #03c75a; color: #fff; font-size: 13px; font-family: system-ui, sans-serif; font-weight: 800; }
