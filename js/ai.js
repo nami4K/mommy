@@ -191,7 +191,7 @@ const DICT_SCHEMA = {
   },
 };
 const DICT_SYSTEM = `You are an English-Korean dictionary for Korean elementary school children (about 7-12 years old).
-For the English word you are given, list its common meanings, most common first: usually 3 to 6 senses, covering each part of speech the word is commonly used as.
+For the English word you are given, list its meanings, most common first: usually 3 to 7 senses. Cover every part of speech that a standard English-Korean dictionary lists for the word, even when that use is less common for children (for example account: 명사 계좌, 계정, 설명 / 동사 간주하다, 설명하다).
 - ko: a short, natural Korean meaning a child understands. Adjectives in the 관형형 (가벼운, 밝은, 행복한), verbs in the -다 form (놀다, 연주하다), nouns as nouns (빛, 놀이). Do not transliterate English (write 놀다, not 플레이하다) unless Korean really uses the loanword for that meaning.
 - Different meanings get separate entries (light: 빛 / 가벼운 / 밝은 / 불을 켜다).
 - Skip rare, technical, slang, and adult meanings.

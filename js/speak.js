@@ -51,7 +51,7 @@ let SS = null;
 function startSentences(opts = {}) {
   if (T) { T = null; }
   if (!opts.lang) opts.lang = curSubj();
-  let pool = opts.setId ? setWordsOf(opts.setId) : starred();
+  let pool = (opts.setIds && opts.setIds.length) || opts.setId ? testPool({ setIds: opts.setIds, setId: opts.setId }) : starred();
   if (opts.lang && opts.lang !== 'all') pool = pool.filter(w => w.lang === opts.lang);
   if (!pool.length) { toast('문장을 만들 단어가 없어요'); return; }
   const n = Math.min(5, pool.length);

@@ -474,3 +474,14 @@ textarea.mean-input { resize: vertical; line-height: 1.45; }
 .said.retry { border: 3px solid var(--yel2); }
 .said .fb-title { margin: 0 0 4px; font-size: 18px; }
 .said small { display: block; color: var(--sub); font-size: 13px; }
+
+/* ---------- 세트 여러 개 고르기 ---------- */
+.set-picker { background: #fff; border-radius: 18px; padding: 10px 12px; box-shadow: var(--shadow); margin-top: 6px; }
+.set-picker .note { margin: 0 0 8px; }
+.chip.set-chip { border-color: var(--lav2); }
+.chip.set-chip small { color: var(--sub); font-size: 12px; }
+.chip.set-chip.on { background: var(--pink); border-color: var(--pink); color: #fff; }
+.chip.set-chip.on small { color: #ffe3ee; }
+.chip.set-chip.all.on { background: var(--yel); border-color: var(--yel); color: var(--ink); }
+.item { position: relative; }
+.new-tag { position: absolute; top: 6px; right: 6px; font-style: normal; font-size: 10px; font-weight: 700; color: #fff; background: var(--pink); border-radius: 999px; padding: 2px 6px; }

@@ -556,12 +556,13 @@ function toggleStar(r, meanInput, btn) {
 }
 
 /* ================= 단어장 ================= */
-let wordsTab = 'star';
+let wordsTab = null; // 처음 열 때: 엄마 세트가 있으면 엄마 세트부터
 function viewWords(m) {
+  if (!wordsTab) wordsTab = mySets().length || Object.keys(SETS()).length ? 'sets' : 'star';
   const list = h('div', { id: 'wlist' });
   m.append(h('section', { class: 'pad' },
     subjBar(() => render()),
-    segmented([['star', '⭐ 별 단어'], ['sets', '📚 엄마 세트'], ['wrong', '🔁 오답노트'], ['hist', '🕘 찾은 기록']], wordsTab, v => { wordsTab = v; fillWords(list); }),
+    segmented([['sets', '📚 엄마 세트'], ['star', '⭐ 별 단어'], ['wrong', '🔁 오답노트'], ['hist', '🕘 찾은 기록']], wordsTab, v => { wordsTab = v; fillWords(list); }),
     h('div', { class: 'row-tools' },
       h('button', { class: 'btn small', onclick: openAddWord }, '+ 직접 넣기'),
       h('button', { class: 'btn small', onclick: openShare }, '💌 단어 나누기')),
@@ -683,9 +684,10 @@ function viewTest(m) {
   }
   const modes = [['choice', '🎯', '뜻 고르기', '영어를 듣고 4개 중에서 뜻을 골라요'], ['listen', '👂', '듣고 고르기', '단어는 숨기고 소리만 들려줘요. 듣고 뜻을 골라요'], ['spell', '✍️', '스펠링 쓰기', '뜻을 보거나 소리를 듣고 영어 철자를 써요 (학교 단어 시험처럼)'], ['flip', '🃏', '말하고 넘기기', '뜻을 소리 내어 말하고, 눌러서 확인하고, 밀어서 넘겨요'], ['flash', '⚡', '반짝 플래시', '카드가 자동으로 휙휙 넘어가요. 보고 듣기만!'], ['say', '🗣️', '따라 말하기', '영어 소리를 듣고 따라 말하면 기계가 알아들었는지 알려 줘요 (연습용 · 점수에 안 들어가요)'], ['sentence', '🎤', '말로 문장 만들기', '단어를 넣어 문장을 말하면 AI 선생님이 봐 주고 더 좋은 표현을 알려줘요']];
   const sets = mySets().filter(x => curSubj() === 'all' || x.words.some(y => y[1] === curSubj()));
-  if (s.scope && s.scope !== 'all' && !sets.some(x => x.id === s.scope)) s.scope = 'all';
+  if (!Array.isArray(s.scopes)) s.scopes = s.scope && s.scope !== 'all' ? [s.scope] : []; // 예전 한 개 선택 → 여러 개 선택
+  s.scopes = s.scopes.filter(id => sets.some(x => x.id === id));
   const countLine = h('p', { class: 'note' });
-  const updCount = () => { const n = testPool({ setId: s.scope !== 'all' ? s.scope : null, lang: curSubj(), onlyWrong: s.onlyWrong, mode: s.mode }).length; countLine.textContent = s.mode === 'spell' ? `스펠링을 쓸 영어 단어: ${n}개` : s.mode === 'say' ? `따라 말할 영어 단어: ${n}개 (연습용)` : `지금 고른 조건의 단어: ${n}개`; };
+  const updCount = () => { const n = testPool({ setIds: s.scopes, lang: curSubj(), onlyWrong: s.onlyWrong, mode: s.mode }).length; countLine.textContent = s.mode === 'spell' ? `스펠링을 쓸 영어 단어: ${n}개` : s.mode === 'say' ? `따라 말할 영어 단어: ${n}개 (연습용)` : `지금 고른 조건의 단어: ${n}개`; };
   const modeBox = h('div', { class: 'modes' });
   const spellBox = h('div', { class: 'spell-opts' + (s.mode === 'spell' ? '' : ' hidden') },
     h('h4', { class: 'label' }, '✍️ 스펠링 문제는?'),
@@ -702,7 +704,7 @@ function viewTest(m) {
     curSubj() === 'all' ? h('p', { class: 'note' }, '🔀 섞어서는 여러 과목이 익숙해진 뒤 한꺼번에 복습할 때 써요. 처음 외울 때는 과목 하나씩이 좋아요.') : null,
     h('div', { class: 'tiles' }, tile('⭐', st.length, '별 단어'), tile('📅', due, '오늘 볼 단어'), tile('🔁', wr, '오답노트')),
     h('h4', { class: 'label' }, '무엇으로 할까요?'),
-    sets.length ? segmented([['all', '⭐ 내 별 단어 전체'], ...sets.map(x => [x.id, '📚 ' + x.name])], s.scope || 'all', v => { s.scope = v; save(); updCount(); }) : null,
+    sets.length ? setPicker(sets, s, updCount) : null,
     countLine,
     h('h4', { class: 'label' }, '어떻게 할까요?'), modeBox, spellBox,
     h('h4', { class: 'label' }, '오늘은 몇 장?'),
@@ -713,13 +715,35 @@ function viewTest(m) {
     (() => { updCount(); return null; })(),
     h('p', { class: 'note center' }, '자주 틀린 단어와 복습할 때가 된 단어가 더 자주 나와요.')));
 }
+/* 엄마 세트 여러 개 고르기: 아무것도 안 고르면 내 별 단어 전체 */
+function setPicker(sets, s, onChange) {
+  const box = h('div', { class: 'set-picker' });
+  const draw = () => {
+    box.innerHTML = '';
+    box.append(h('p', { class: 'note' }, '📚 엄마 세트를 골라요 (여러 개 골라도 돼요)'));
+    const chips = h('div', { class: 'chips' });
+    for (const x of sets) chips.append(h('button', {
+      class: 'chip set-chip' + (s.scopes.includes(x.id) ? ' on' : ''), onclick: () => {
+        s.scopes = s.scopes.includes(x.id) ? s.scopes.filter(i => i !== x.id) : [...s.scopes, x.id]; save(); draw(); onChange();
+      },
+    }, '📚 ' + x.name, h('small', {}, ` ${setWordsOf(x.id).length}`)));
+    chips.append(h('button', { class: 'chip set-chip all' + (s.scopes.length ? '' : ' on'), onclick: () => { s.scopes = []; save(); draw(); onChange(); } }, '⭐ 내 별 단어 전체'));
+    box.append(chips);
+    if (sets.length > 1) box.append(h('div', { class: 'row-tools' },
+      h('button', { class: 'btn small ghost', onclick: () => { s.scopes = sets.map(x => x.id); save(); draw(); onChange(); } }, '세트 모두 고르기')));
+  };
+  draw();
+  return box;
+}
 const tile = (ic, n, label) => h('div', { class: 'tile' }, h('span', { class: 'tile-ic' }, ic), h('b', {}, n), h('small', {}, label));
 
 /* 스펠링 기록은 뜻 기록(w.s)과 따로(w.sp) 둬요 */
 const srsOf = (w, mode) => (mode === 'spell' ? w.sp : w.s) || newSrs();
 const canSpell = w => w.lang === 'en' && /[a-z]/i.test(w.term);
 function testPool(f = {}) {
-  let pool = f.setId && SETS()[f.setId] ? setWordsOf(f.setId) : starred();
+  const ids = (f.setIds && f.setIds.length ? f.setIds : f.setId ? [f.setId] : []).filter(id => SETS()[id]);
+  let pool = starred();
+  if (ids.length) { const seen = new Set(); pool = ids.flatMap(id => setWordsOf(id)).filter(w => !seen.has(w.id) && seen.add(w.id)); } // 고른 세트들의 단어를 합쳐요
   if (f.mode === 'say') return pool.filter(canSpell); // 따라 말하기: 영어 단어만
   if (f.mode === 'spell') {
     pool = pool.filter(canSpell);
@@ -750,7 +774,7 @@ function startTest(opts = {}) {
   const s = ST();
   const n = s.size === 'all' ? 9999 : (+s.size || 15);
   const mode = opts.mode || s.mode;
-  const f = { mode, setId: opts.setId !== undefined ? opts.setId : (s.scope !== 'all' ? s.scope : null), lang: opts.lang || curSubj(), onlyWrong: opts.onlyWrong ?? s.onlyWrong };
+  const f = { mode, setIds: opts.setIds || (opts.setId !== undefined ? (opts.setId ? [opts.setId] : []) : (s.scopes || [])), lang: opts.lang || curSubj(), onlyWrong: opts.onlyWrong ?? s.onlyWrong };
   if (mode === 'sentence' && !opts.mode) return startSentences(f);
   if (mode === 'say') return startSay(f); // 연습 전용: 점수 기록 없음
   const ids = buildQueue(n, f);
@@ -1142,14 +1166,14 @@ function openDress() {
           if (!open) { toast(`🔒 ${REQ_LABEL[it.req[0]](it.req[1])}하면 열려요 (지금 ${Math.min(v, it.req[1])})`); return; }
           draft[cat] = it.id; preview.innerHTML = avatarSVG(draft); fill();
         },
-      }, h('span', { html: avatarSVG({ ...draft, [cat]: it.id }, 'avatar sm') }), h('small', {}, open ? it.name : '🔒 ' + it.name),
+      }, h('span', { html: avatarSVG({ ...draft, [cat]: it.id }, 'avatar sm') }), it.fresh ? h('i', { class: 'new-tag' }, 'NEW') : null, h('small', {}, open ? it.name : '🔒 ' + it.name),
         open ? null : h('i', { class: 'prog' }, h('i', { style: { width: Math.min(100, v / it.req[1] * 100) + '%' } }))));
     }
   };
   o.append(h('div', { class: 't-top' }, h('button', { class: 'icon-btn', 'aria-label': '닫기', onclick: () => { closeOverlay(); render(); } }, '✕'), h('b', { class: 'grow' }, '꾸미기'),
     h('button', { class: 'btn primary small', onclick: () => { p.avatar = draft; save(); closeOverlay(); render(); toast('예쁘다! 저장했어요 🎀'); } }, '저장')),
     preview,
-    segmented(CATS, cat, v => { cat = v; fill(); }, 'cats'),
+    segmented(CATS.map(([id, name]) => [id, CATALOG.some(it => it.cat === id && it.fresh) ? name + ' ✨' : name]), cat, v => { cat = v; fill(); }, 'cats'),
     grid,
     h('p', { class: 'note center' }, '🔒 아이템은 단어가 자랄수록 하나씩 열려요.'));
   fill();

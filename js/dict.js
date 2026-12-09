@@ -183,10 +183,110 @@ const Dict = (() => {
   const words = s => new Set((s.toLowerCase().match(/[a-z]+/g) || []).filter(w => w.length > 2 && !STOP.has(w)).map(w => w.replace(/(ing|ed|es|s|ly)$/, '')));
   function overlap(gloss, def) { const a = words(gloss), b = words(def); if (!a.size) return 0; let n = 0; for (const w of a) if (b.has(w)) n++; return n / a.size; }
   function cleanEx(ex) { return ex.split(/\s;\s/)[0].trim().replace(/^./, c => c.toUpperCase()); }
+  /* ---------- 한국어 위키낱말사전의 '영어' 풀이 (뜻을 한국어로 적어 둔 곳) ---------- */
+  const KO_POS = { 명사: 'noun', 동사: 'verb', 타동사: 'verb', 자동사: 'verb', 형용사: 'adjective', 부사: 'adverb', 대명사: 'pronoun', 전치사: 'preposition', 접속사: 'conjunction', 감탄사: 'interjection', 한정사: 'determiner', 관사: 'article' };
+  const KO_ADULT = /도박|노름|성교|성행위|섹스|음란|마약|매춘|술에 취/;
+  // 뜻 한 줄을 칩으로: 앞쪽 분류 표시(스포츠)는 빼고, 조사로 끝나는 설명 (어떤 비율을)은 남겨요
+  function koChips(raw) {
+    let t = cleanWiki(raw).replace(/\([㐀-鿿豈-﫿]+\)/g, '').replace(/\s*\([^)]*\)\s*\.?\s*$/, '');
+    const out = [];
+    // 괄호 밖의 . ; , 에서만 나눠요 ("(연극, 영화에서 역을) 연기하다"는 한 덩어리)
+    const splitOut = (str, seps) => { const out = []; let depth = 0, cur = ''; for (const ch of str) { if (ch === '(') depth++; if (ch === ')') depth = Math.max(0, depth - 1); if (!depth && seps.includes(ch)) { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out; };
+    for (let piece of splitOut(t, '.;')) {
+      piece = piece.trim();
+      while (true) {
+        const m = piece.match(/^\(([^)]*)\)\s*(.*)$/);
+        if (!m || /[을를에의로와과이가]$/.test(m[1])) break;
+        piece = m[2];
+      }
+      for (let w of splitOut(piece, ',')) {
+        w = w.replace(/[.。]$/, '').trim();
+        if (w && /[가-힣]/.test(w) && w.length <= 20 && !KO_ADULT.test(w) && !out.includes(w)) out.push(w);
+      }
+    }
+    return out;
+  }
+  async function koWikiEnglish(word) {
+    const wt = await wikitext('ko.wiktionary.org', word);
+    if (!wt) return [];
+    const i = wt.search(/^==\s*영어\s*==\s*$/m);
+    if (i < 0) return [];
+    let sec = wt.slice(i + 4); const j = sec.search(/^==[^=]/m); if (j >= 0) sec = sec.slice(0, j);
+    const groups = []; let cur = null, last = null;
+    for (const ln of sec.split('\n')) {
+      const hm = ln.match(/^=+\s*(.+?)\s*=+\s*$/);
+      if (hm) {
+        const key = KO_POS[hm[1].replace(/\s+/g, '')];
+        cur = key ? (groups.find(g => g.key === key) || (groups.push({ key, senses: [] }), groups[groups.length - 1])) : null;
+        last = null; continue;
+      }
+      if (!cur) continue;
+      let m = ln.match(/^(?:#+[:*]+|:+\*?)\s*(.+)$/); // 예문: 영어 문장 + 한국어 해석
+      if (m) {
+        if (!last || last.ex) continue;
+        const t = cleanWiki(m[1]), k = t.search(/[가-힣]/);
+        const en = (k < 0 ? t : t.slice(0, k)).trim(), ko = k < 0 ? '' : t.slice(k).trim();
+        if (en.split(' ').length >= 3 && new RegExp('\\b' + escapeRe(word.toLowerCase().slice(0, Math.max(3, word.length - 2))), 'i').test(en)) { last.ex = en; last.exKo = ko; }
+        continue;
+      }
+      m = ln.match(/^#+\s*([^:*].*)$/);
+      if (m) { const chips = koChips(m[1]); if (chips.length) { last = { ko: chips }; cur.senses.push(last); } else last = null; }
+    }
+    return groups.filter(g => g.senses.length);
+  }
+  const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  /* 영어 낱말을 한글로 소리 나는 대로 옮긴 말인지 (어카운트, 플레이) 자음 뼈대로 어림해요 */
+  function consonantsKo(s) {
+    const CHO = ['k', 'k', 'n', 't', 't', 'l', 'm', 'p', 'p', 's', 's', '', 'j', 'j', 'j', 'k', 't', 'p', ''];
+    const JONG = ['', 'k', 'k', 'k', 'n', 'n', 'n', 't', 'l', 'k', 'm', 'p', 's', 't', 'p', 'h', 'm', 'p', 'p', 's', 's', 'n', 't', 't', 'k', 't', 'p', ''];
+    let out = '';
+    for (const ch of s) { const c = ch.charCodeAt(0) - 0xAC00; if (c < 0 || c > 11171) continue; out += CHO[Math.floor(c / 588)] + JONG[c % 28]; }
+    return out.replace(/(.)\1+/g, '$1');
+  }
+  function consonantsEn(s) {
+    return s.toLowerCase().replace(/ph/g, 'p').replace(/ck|[cgq]/g, 'k').replace(/x/g, 'ks').replace(/[bfv]/g, 'p').replace(/d/g, 't').replace(/r/g, 'l').replace(/z/g, 's').replace(/[^a-z]/g, '')
+      .replace(/[aeiouwyh]/g, '').replace(/(.)\1+/g, '$1');
+  }
+  function lev(a, b) {
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return d[a.length][b.length];
+  }
+  function isTranslit(en, ko) {
+    if (!/^[가-힣]+(하다)?$/.test(ko)) return false;
+    const a = consonantsEn(en), b = consonantsKo(ko.replace(/하다$/, ''));
+    return a.length >= 2 && (a === b || (a.length >= 3 && lev(a, b) <= 1));
+  }
+  const coreKo = s => s.replace(/\([^)]*\)/g, '').replace(/\s+/g, '').replace(/[다하]+$/, '');
+  /* 두 사전의 뜻을 품사별로 합치기: 영어 위키 번역표 먼저, 없는 뜻·품사는 한국어 위키로 채움 */
+  function mergeKoWiki(groups, kw, word) {
+    for (const k of kw) {
+      let g = groups.find(x => x.key === k.key);
+      if (!g) { g = { key: k.key, label: POS_KO[k.key] || k.key, ko: [], glosses: [], senses: [], defs: [] }; groups.push(g); }
+      g.senses ||= [];
+      for (const s of k.senses) {
+        const ko = s.ko.map(t => (k.key === 'adjective' ? t.split(' ').map((x, i, a) => i === a.length - 1 ? toAdnominal(x) : x).join(' ') : t))
+          .filter(t => !g.ko.some(x => coreKo(x) === coreKo(t) || (coreKo(t).length >= 2 && coreKo(x).includes(coreKo(t)))));
+        if (!ko.length || g.senses.length >= 6) continue;
+        g.senses.push({ ko, ex: s.ex || '', exKo: s.exKo || '', src: 'ko' }); ko.forEach(t => g.ko.push(t));
+      }
+    }
+    // 다른 뜻이 있으면 소리만 옮긴 말(어카운트)은 빼요
+    for (const g of groups) {
+      const keep = g.ko.filter(t => !isTranslit(word, t));
+      if (keep.length && keep.length < g.ko.length) {
+        g.ko = keep;
+        g.senses = (g.senses || []).map(s => ({ ...s, ko: s.ko.filter(t => keep.includes(t)) })).filter(s => s.ko.length);
+      }
+    }
+    return groups;
+  }
+
   async function lookupEn(term) {
     const r = blank(term, 'en');
     r.posGroups = [];
-    let [d, k] = await Promise.allSettled([freeDict(term), koByPos(term.toLowerCase())]);
+    let [d, k, kw] = await Promise.allSettled([freeDict(term), koByPos(term.toLowerCase()), koWikiEnglish(term.toLowerCase())]);
     let entries = d.status === 'fulfilled' ? d.value : null;
     let groups = k.status === 'fulfilled' ? k.value : [];
     if (d.status === 'rejected') r.errors.push('영어사전에 연결하지 못했어요');
@@ -223,12 +323,16 @@ const Dict = (() => {
     }
     if (groups.length) { r.found = true; r.sources.push('영어 위키낱말사전 번역표 (en.wiktionary.org, CC BY-SA)'); }
     for (const g of groups) { g.defs = (byPos[g.key] || {}).defs || []; }
+    const kwGroups = kw.status === 'fulfilled' ? kw.value : [];
+    if (kwGroups.length) { mergeKoWiki(groups, kwGroups, term); groups.forEach(g => { g.defs ||= (byPos[g.key] || {}).defs || []; }); r.found = true; r.sources.push('한국어 위키낱말사전 영어 풀이 (ko.wiktionary.org, CC BY-SA)'); }
+    else groups.forEach(g => mergeKoWiki([g], [], term));
     for (const key of Object.keys(byPos)) if (!groups.some(g => g.key === key)) groups.push({ key, label: POS_KO[key] || key, ko: [], glosses: [], defs: byPos[key].defs });
     // 뜻마다 예문 붙이기: 번역표 설명과 영영 뜻풀이가 분명히 겹칠 때만 (애매하면 예문 없이)
     for (const g of groups) {
       const pool = ((byPos[g.key] || {}).all || []).filter(x => !ADULT_EX.test(x.ex));
       const used = new Set();
       for (const s of g.senses || []) {
+        if (!s.gloss || s.ex) continue; // 한국어 위키 뜻은 설명이 없고 예문을 이미 갖고 있어요
         let best = null, bs = 0;
         for (const x of pool) {
           if (used.has(x.ex)) continue;
@@ -464,5 +568,5 @@ const Dict = (() => {
 
   /* AI 사전 결과처럼 나중에 덧붙인 내용도 저장해 둡니다 */
   function remember(r) { if (r && r.found) { cache[r.lang + ':' + r.term.toLowerCase()] = { t: Date.now(), r }; saveCache(); } }
-  return { lookup, detect, translate, hanjaByReading, ping, remember, parseEnTrans, koFromLine, toAdnominal, HANJA_RE };
+  return { lookup, detect, translate, hanjaByReading, ping, remember, parseEnTrans, koFromLine, toAdnominal, koChips, isTranslit, HANJA_RE };
 })();

@@ -51,43 +51,45 @@ const REQ_LABEL = {
 const CATALOG = [
   { cat: 'hair', id: 'long', name: '긴 머리' }, { cat: 'hair', id: 'bob', name: '단발' }, { cat: 'hair', id: 'short', name: '짧은 머리' },
   { cat: 'hair', id: 'twin', name: '양갈래', req: ['words', 10] }, { cat: 'hair', id: 'pony', name: '포니테일', req: ['recovered', 5] },
-  { cat: 'hair', id: 'bun', name: '똥머리', req: ['sessions', 5] }, { cat: 'hair', id: 'wavy', name: '웨이브', req: ['bloom', 10] },
+  { cat: 'hair', id: 'bun', name: '똥머리', req: ['sessions', 5] },
+  { cat: 'hair', id: 'curly', name: '곱슬머리', req: ['words', 40], fresh: true }, { cat: 'hair', id: 'braid', name: '땋은 머리', req: ['spell', 20], fresh: true }, { cat: 'hair', id: 'spacebuns', name: '양쪽 똥머리', req: ['sentences', 10], fresh: true }, { cat: 'hair', id: 'wavy', name: '웨이브', req: ['bloom', 10] },
 
   { cat: 'hairColor', id: 'brown', name: '갈색' }, { cat: 'hairColor', id: 'black', name: '검정' }, { cat: 'hairColor', id: 'choco', name: '초코' },
   { cat: 'hairColor', id: 'blonde', name: '금발', req: ['correct', 30] }, { cat: 'hairColor', id: 'red', name: '빨강', req: ['sessions', 8] },
   { cat: 'hairColor', id: 'pink', name: '분홍', req: ['correct', 100] }, { cat: 'hairColor', id: 'lav', name: '라벤더', req: ['nohint', 50] },
-  { cat: 'hairColor', id: 'mint', name: '민트', req: ['streak', 5] }, { cat: 'hairColor', id: 'sky', name: '하늘', req: ['master', 10] },
+  { cat: 'hairColor', id: 'mint', name: '민트', req: ['streak', 5] }, { cat: 'hairColor', id: 'purple', name: '보라', req: ['correct', 200], fresh: true }, { cat: 'hairColor', id: 'silver', name: '은발', req: ['nohint', 150], fresh: true }, { cat: 'hairColor', id: 'peach', name: '복숭아', req: ['streak', 14], fresh: true }, { cat: 'hairColor', id: 'sky', name: '하늘', req: ['master', 10] },
 
   { cat: 'eyes', id: 'round', name: '동글' }, { cat: 'eyes', id: 'smile', name: '웃는 눈' },
   { cat: 'eyes', id: 'wink', name: '윙크', req: ['sessions', 3] }, { cat: 'eyes', id: 'sparkle', name: '반짝 눈', req: ['correct', 50] },
-  { cat: 'eyes', id: 'heart', name: '하트 눈', req: ['nohint', 100] },
+  { cat: 'eyes', id: 'heart', name: '하트 눈', req: ['nohint', 100] }, { cat: 'eyes', id: 'star', name: '별 눈', req: ['master', 30], fresh: true }, { cat: 'eyes', id: 'glitter', name: '보석 눈', req: ['bloom', 25], fresh: true },
 
   { cat: 'skin', id: 'fair', name: '복숭아' }, { cat: 'skin', id: 'light', name: '살구' }, { cat: 'skin', id: 'tan', name: '캐러멜' },
   { cat: 'skin', id: 'brown', name: '코코아' }, { cat: 'skin', id: 'deep', name: '초콜릿' },
 
   { cat: 'outfit', id: 'tee', name: '티셔츠' }, { cat: 'outfit', id: 'dress', name: '원피스' },
   { cat: 'outfit', id: 'hoodie', name: '후드티', req: ['words', 20] }, { cat: 'outfit', id: 'overalls', name: '멜빵바지', req: ['sessions', 10] },
-  { cat: 'outfit', id: 'sailor', name: '세일러', req: ['bloom', 5] }, { cat: 'outfit', id: 'star', name: '별 스웨터', req: ['master', 5] },
+  { cat: 'outfit', id: 'sailor', name: '세일러', req: ['bloom', 5] }, { cat: 'outfit', id: 'hanbok', name: '한복', req: ['streak', 20], fresh: true }, { cat: 'outfit', id: 'princess', name: '공주 드레스', req: ['master', 40], fresh: true }, { cat: 'outfit', id: 'uniform', name: '교복', req: ['spell', 40], fresh: true }, { cat: 'outfit', id: 'raincoat', name: '우비', req: ['recovered', 15], fresh: true }, { cat: 'outfit', id: 'star', name: '별 스웨터', req: ['master', 5] },
 
   { cat: 'outfitColor', id: 'pink', name: '분홍' }, { cat: 'outfitColor', id: 'sky', name: '하늘' }, { cat: 'outfitColor', id: 'mint', name: '민트' },
   { cat: 'outfitColor', id: 'yellow', name: '노랑', req: ['sessions', 1] }, { cat: 'outfitColor', id: 'lav', name: '라벤더', req: ['correct', 20] },
   { cat: 'outfitColor', id: 'coral', name: '코랄', req: ['nohint', 20] }, { cat: 'outfitColor', id: 'white', name: '하양', req: ['words', 30] },
-  { cat: 'outfitColor', id: 'navy', name: '남색', req: ['streak', 3] },
+  { cat: 'outfitColor', id: 'navy', name: '남색', req: ['streak', 3] }, { cat: 'outfitColor', id: 'purple', name: '보라', req: ['sessions', 20], fresh: true }, { cat: 'outfitColor', id: 'red', name: '빨강', req: ['correct', 300], fresh: true },
 
   { cat: 'acc', id: 'none', name: '없음' }, { cat: 'acc', id: 'ribbon', name: '리본' },
   { cat: 'acc', id: 'starpin', name: '별 핀', req: ['words', 5] }, { cat: 'acc', id: 'heartclip', name: '하트 핀', req: ['correct', 10] },
   { cat: 'acc', id: 'catears', name: '고양이 귀', req: ['nohint', 10] }, { cat: 'acc', id: 'flowercrown', name: '꽃 왕관', req: ['bloom', 3] },
   { cat: 'acc', id: 'bunny', name: '토끼 귀', req: ['recovered', 3] }, { cat: 'acc', id: 'headphones', name: '헤드폰', req: ['nohint', 30] },
-  { cat: 'acc', id: 'bigribbon', name: '왕리본', req: ['streak', 7] }, { cat: 'acc', id: 'mic', name: '마이크', req: ['sentences', 5] }, { cat: 'acc', id: 'pencil', name: '연필 핀', req: ['spell', 10] }, { cat: 'acc', id: 'crown', name: '왕관', req: ['master', 20] },
+  { cat: 'acc', id: 'bigribbon', name: '왕리본', req: ['streak', 7] }, { cat: 'acc', id: 'mic', name: '마이크', req: ['sentences', 5] }, { cat: 'acc', id: 'pencil', name: '연필 핀', req: ['spell', 10] }, { cat: 'acc', id: 'hairband', name: '머리띠', req: ['words', 60], fresh: true }, { cat: 'acc', id: 'butterfly', name: '나비 핀', req: ['nohint', 250], fresh: true }, { cat: 'acc', id: 'beret', name: '베레모', req: ['sessions', 30], fresh: true }, { cat: 'acc', id: 'tiara', name: '티아라', req: ['bloom', 40], fresh: true }, { cat: 'acc', id: 'crown', name: '왕관', req: ['master', 20] },
 
   { cat: 'face', id: 'none', name: '없음' }, { cat: 'face', id: 'glasses', name: '동글 안경', req: ['words', 15] },
-  { cat: 'face', id: 'stickers', name: '볼 스티커', req: ['nohint', 40] },
+  { cat: 'face', id: 'stickers', name: '볼 스티커', req: ['nohint', 40] }, { cat: 'face', id: 'freckles', name: '주근깨', req: ['sentences', 20], fresh: true }, { cat: 'face', id: 'heartglasses', name: '하트 안경', req: ['recovered', 20], fresh: true },
 
   { cat: 'bg', id: 'pink', name: '분홍 물방울' }, { cat: 'bg', id: 'mint', name: '민트 하트' },
   { cat: 'bg', id: 'sky', name: '구름', req: ['sessions', 2] }, { cat: 'bg', id: 'lav', name: '별가루', req: ['words', 8] },
   { cat: 'bg', id: 'peach', name: '꽃잎', req: ['correct', 40] }, { cat: 'bg', id: 'garden', name: '꽃동산', req: ['bloom', 8] },
-  { cat: 'bg', id: 'rainbow', name: '무지개', req: ['recovered', 10] }, { cat: 'bg', id: 'stage', name: '무대', req: ['sentences', 15] }, { cat: 'bg', id: 'night', name: '밤하늘', req: ['streak', 10] },
+  { cat: 'bg', id: 'rainbow', name: '무지개', req: ['recovered', 10] }, { cat: 'bg', id: 'stage', name: '무대', req: ['sentences', 15] }, { cat: 'bg', id: 'beach', name: '바닷가', req: ['sessions', 15], fresh: true }, { cat: 'bg', id: 'snow', name: '눈 오는 날', req: ['streak', 30], fresh: true }, { cat: 'bg', id: 'castle', name: '성', req: ['master', 50], fresh: true }, { cat: 'bg', id: 'space', name: '우주', req: ['nohint', 400], fresh: true }, { cat: 'bg', id: 'night', name: '밤하늘', req: ['streak', 10] },
 
   { cat: 'pet', id: 'none', name: '없음' }, { cat: 'pet', id: 'chick', name: '병아리', req: ['recovered', 1] },
   { cat: 'pet', id: 'cat', name: '고양이', req: ['streak', 3] }, { cat: 'pet', id: 'bunny', name: '토끼', req: ['bloom', 15] },
+  { cat: 'pet', id: 'puppy', name: '강아지', req: ['spell', 60], fresh: true }, { cat: 'pet', id: 'panda', name: '판다', req: ['words', 80], fresh: true }, { cat: 'pet', id: 'unicorn', name: '유니콘', req: ['bloom', 60], fresh: true },
 ];
